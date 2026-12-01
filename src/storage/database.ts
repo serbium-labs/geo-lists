@@ -1,12 +1,17 @@
 import Dexie, { type EntityTable } from 'dexie'
 import type { MapList, MapPoint, PointFields } from '../types/data'
 import { validateListName, validatePointFields } from './validation'
-import type { MapDataContent } from '../exchange/mapdata'
+import type { MapDataCollectionContent, MapDataContent, MapDataListContent } from '../exchange/mapdata'
 
 export type ListsWithPointCounts = {
   lists: MapList[]
   pointCounts: Record<string, number>
 }
+
+export type ListsWithPoints = Array<{
+  list: MapList
+  points: MapPoint[]
+}>
 
 export class GeoListsDatabase extends Dexie {
   lists!: EntityTable<MapList, 'id'>
@@ -45,6 +50,17 @@ export class GeoListsRepository {
 
   async getPoints(listId: string): Promise<MapPoint[]> {
     return this.db.points.where('listId').equals(listId).sortBy('createdAt')
+  }
+
+  async getAllListsWithPoints(): Promise<ListsWithPoints> {
+    return this.db.transaction('r', this.db.lists, this.db.points, async (): Promise<ListsWithPoints> => {
+      const lists: MapList[] = await this.getLists()
+
+      return Promise.all(lists.map(async (list: MapList): Promise<ListsWithPoints[number]> => ({
+        list,
+        points: await this.getPoints(list.id),
+      })))
+    })
   }
 
   async createList(name: string): Promise<MapList> {
@@ -114,18 +130,34 @@ export class GeoListsRepository {
   }
 
   async importMapData(data: MapDataContent): Promise<MapList> {
-    const list: MapList = { ...data.list, id: crypto.randomUUID(), name: validateListName(data.list.name) }
-    const points: MapPoint[] = data.points.map((point) => ({
-      ...point,
-      ...validatePointFields(point),
-      id: crypto.randomUUID(),
-      listId: list.id,
-    }))
-    await this.db.transaction('rw', this.db.lists, this.db.points, async () => {
-      await this.db.lists.add(list)
-      await this.db.points.bulkAdd(points)
-    })
+    const [list]: MapList[] = await this.importMapDataLists([{ list: data.list, points: data.points }])
+
     return list
+  }
+
+  async importMapDataCollection(data: MapDataCollectionContent): Promise<MapList[]> {
+    return this.importMapDataLists(data.lists)
+  }
+
+  private async importMapDataLists(entries: MapDataListContent[]): Promise<MapList[]> {
+    const imports: Array<{ list: MapList, points: MapPoint[] }> = entries.map((entry: MapDataListContent): { list: MapList, points: MapPoint[] } => {
+      const list: MapList = { ...entry.list, id: crypto.randomUUID(), name: validateListName(entry.list.name) }
+      const points: MapPoint[] = entry.points.map((point: MapDataListContent['points'][number]): MapPoint => ({
+        ...point,
+        ...validatePointFields(point),
+        id: crypto.randomUUID(),
+        listId: list.id,
+      }))
+
+      return { list, points }
+    })
+
+    await this.db.transaction('rw', this.db.lists, this.db.points, async () => {
+      await this.db.lists.bulkAdd(imports.map(({ list }: { list: MapList }): MapList => list))
+      await this.db.points.bulkAdd(imports.flatMap(({ points }: { points: MapPoint[] }): MapPoint[] => points))
+    })
+
+    return imports.map(({ list }: { list: MapList }): MapList => list)
   }
 }
 

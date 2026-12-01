@@ -26,6 +26,7 @@ interface Props {
   onDeleteList: (list: MapList) => void
   onOpenPoint: (point: MapPoint) => void
   onExport: () => void
+  onExportAll: () => void
   onImport: (file: File) => void
   onMapInstalled: (version: string) => void
   viewport: MapViewport | null
@@ -99,6 +100,7 @@ export function Sidebar(props: Props): ReactElement {
       <button className="create-button" type="button" onClick={props.onCreateList}>+ Create list</button>
       <div className="exchange-actions">
         <button type="button" disabled={!activeListId} onClick={props.onExport}>Export</button>
+        <button type="button" disabled={lists.length === 0} onClick={props.onExportAll}>Export all lists</button>
         <label>Import<input type="file" accept=".mapdata,application/json" onChange={(event) => {
           const file: File | undefined = event.target.files?.[0]
 

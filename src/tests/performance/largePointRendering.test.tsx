@@ -33,7 +33,7 @@ describe('large point list rendering', () => {
       phase: 'active' as const,
       error: null,
     }
-    const markup = renderToStaticMarkup(<Sidebar requestedMode="online" mapSourceState={mapSourceState} lists={[]} pointCounts={{ list: points.length }} activeListId="list" points={points} selectedPointId={null} loading={false} viewport={null} onModeChange={vi.fn()} onCreateList={vi.fn()} onSelectList={vi.fn()} onRenameList={vi.fn()} onDeleteList={vi.fn()} onOpenPoint={vi.fn()} onExport={vi.fn()} onImport={vi.fn()} onMapInstalled={vi.fn()} onActiveRegion={vi.fn()} onRegionActivated={vi.fn()} />)
+    const markup = renderToStaticMarkup(<Sidebar requestedMode="online" mapSourceState={mapSourceState} lists={[]} pointCounts={{ list: points.length }} activeListId="list" points={points} selectedPointId={null} loading={false} viewport={null} onModeChange={vi.fn()} onCreateList={vi.fn()} onSelectList={vi.fn()} onRenameList={vi.fn()} onDeleteList={vi.fn()} onOpenPoint={vi.fn()} onExport={vi.fn()} onExportAll={vi.fn()} onImport={vi.fn()} onMapInstalled={vi.fn()} onActiveRegion={vi.fn()} onRegionActivated={vi.fn()} />)
 
     expect(markup.match(/id="point-entry-/g)).toHaveLength(POINTS_PER_PAGE)
     expect(markup).toContain('Showing 1–100 of 10000')

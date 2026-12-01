@@ -156,7 +156,7 @@ The interface, `.mapdata` import, and IndexedDB repository use the same validati
 | Latitude | Yes | — | Finite number from −90 through 90 |
 | Longitude | Yes | — | Finite number from −180 through 180 |
 
-Imports are limited to 10 MB and 10,000 points. List and point identifiers and timestamps are validated separately as `.mapdata` structural metadata. Imports are committed to IndexedDB in one transaction, so a failed import does not leave partial data. Export file names are normalized, limited to 180 Unicode code points, and have file-system control and reserved characters replaced.
+Imports are limited to 10 MB, 10,000 lists, and 10,000 points. A `.mapdata` file can contain either one list or a collection produced by **Export all lists**. Both variants can be imported, and collection imports are committed to IndexedDB in one transaction so a failed import does not leave partial data. List and point identifiers and timestamps are validated separately as `.mapdata` structural metadata. Export file names are normalized, limited to 180 Unicode code points, and have file-system control and reserved characters replaced.
 
 The SHA-256 checksum in a `.mapdata` document detects accidental corruption or modification of its contents. It does not authenticate the author or establish that a document comes from a trusted source.
 
