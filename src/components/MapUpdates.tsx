@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { APP_CONFIG, MeasurementUnit } from '../config/appConfig'
 import { isUndefined } from '../utils/nullish'
 
-export const MAP_UPDATE_POLL_INTERVAL_MS = 1_000
+export const MAP_UPDATE_POLL_INTERVAL_MS: number = 1_000
 
 export type MapUpdateStatus = {
   phase: 'idle' | 'downloading' | 'verifying' | 'complete' | 'failed'

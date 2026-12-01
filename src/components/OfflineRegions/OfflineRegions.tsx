@@ -4,9 +4,9 @@ import type { MapBounds, MapViewport, OfflineRegion } from '../../types/map'
 import { isNull, isPresent } from '../../utils/nullish'
 import { formatMapSize } from '../MapUpdates'
 
-const DEFAULT_MAX_ZOOM = 15
-const JSON_CONTENT_TYPE = 'application/json'
-const REGION_API_UNAVAILABLE_MESSAGE = 'Region management is available when running npm run serve.'
+const DEFAULT_MAX_ZOOM: number = 15
+const JSON_CONTENT_TYPE: string = 'application/json'
+const REGION_API_UNAVAILABLE_MESSAGE: string = 'Region management is available when running npm run serve.'
 
 type RegionOperation = {
   phase: 'idle' | 'extracting' | 'complete' | 'failed' | 'cancelled'

@@ -1,4 +1,4 @@
-export const MAPLIBRE_WORKER_REVISION = 'task004-mime-1'
+export const MAPLIBRE_WORKER_REVISION: string = 'task004-mime-1'
 
 export function versionMapLibreWorkerUrl(workerUrl: string): string {
   const separator = workerUrl.includes('?') ? '&' : '?'

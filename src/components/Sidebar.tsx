@@ -10,7 +10,7 @@ import { OfflineRegions } from './OfflineRegions'
 import { pageContainingPoint, pointPage } from './Sidebar/pointPagination'
 import { isPresent } from '../utils/nullish'
 
-interface Props {
+export interface SidebarProps {
   requestedMode: MapSourceMode
   mapSourceState: MapSourceState
   lists: MapList[]
@@ -47,7 +47,7 @@ function mapSourceStatusText(requestedMode: MapSourceMode, state: MapSourceState
   return `${MAP_SOURCES[state.activeMode ?? requestedMode].label} map active.`
 }
 
-export function Sidebar(props: Props): ReactElement {
+export function Sidebar(props: SidebarProps): ReactElement {
   const { requestedMode, mapSourceState, lists, pointCounts, activeListId, points, selectedPointId, loading } = props
   const [pointPageIndex, setPointPageIndex] = useState(0)
   const currentPointPage = pointPage(points, pointPageIndex)

@@ -13,7 +13,9 @@ import {
 } from '../services/reverseGeocoding'
 import { isNull } from '../utils/nullish'
 
-const EMPTY_TEXT = { name: '', organization: '', address: '', workingHours: '', website: '', comment: '' }
+type TextFields = Omit<PointFields, 'latitude' | 'longitude'>
+
+const EMPTY_TEXT: TextFields = { name: '', organization: '', address: '', workingHours: '', website: '', comment: '' }
 
 type GeocodingAvailability = 'checking' | 'configured' | 'unconfigured' | 'unavailable'
 type AddressLookupState =
@@ -112,7 +114,7 @@ export function PointPanel({ point, coordinates, error, saving, onClose, onSave,
       setValidationError(reason instanceof ValidationError ? reason.message : 'Unable to validate the point.')
     }
   }
-  const field = (name: keyof typeof EMPTY_TEXT, type = 'text'): ReactElement => {
+  const field = (name: keyof TextFields & keyof typeof TEXT_FIELD_RULES, type: string = 'text'): ReactElement => {
     const rule: (typeof TEXT_FIELD_RULES)[keyof typeof TEXT_FIELD_RULES] = TEXT_FIELD_RULES[name]
     const requiredIndicator: string = rule.required ? ' *' : ''
     return <label>{rule.label}{requiredIndicator}<input type={type} value={values[name]} aria-required={rule.required} data-dialog-initial-focus={name === 'name' ? '' : undefined} onChange={(event) => setValues({ ...values, [name]: event.target.value })} /></label>

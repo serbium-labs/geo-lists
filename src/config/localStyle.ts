@@ -1,8 +1,8 @@
 import type { StyleSpecification } from 'maplibre-gl'
 import { APP_CONFIG } from './appConfig'
 
-const SOURCE_ID = 'protomaps'
-const DEFAULT_LOCAL_ARCHIVE_URL = APP_CONFIG.map.localArchiveUrl
+const SOURCE_ID: string = 'protomaps'
+const DEFAULT_LOCAL_ARCHIVE_URL: string = APP_CONFIG.map.localArchiveUrl
 
 /**
  * Offline-only style: every URL is same-origin. The preparation script installs

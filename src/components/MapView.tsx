@@ -35,33 +35,33 @@ import {
 } from './MapView/mapPointData'
 
 const DEFAULT_CENTER: [number, number] = [0, 20]
-const DEFAULT_ZOOM = 2
-const STYLE_LOAD_TIMEOUT_MS = 15_000
-const POINT_SELECTION_ZOOM = 15
-const MAX_CLUSTER_EXPANSION_ZOOM = 20
+const DEFAULT_ZOOM: number = 2
+const STYLE_LOAD_TIMEOUT_MS: number = 15_000
+const POINT_SELECTION_ZOOM: number = 15
+const MAX_CLUSTER_EXPANSION_ZOOM: number = 20
 // Cap automatic region fitting at MapLibre logical zoom level 12 so the selected area remains visible with context.
-const REGION_FIT_MAX_ZOOM_LEVEL = 12
-const CLUSTER_COLOR = '#1c6d4e'
-const SELECTED_POINT_COLOR = '#a2362c'
-const POINT_STROKE_COLOR = '#ffffff'
-const SELECTION_STROKE_COLOR = '#4f8069'
-const POINT_LABEL_COLOR = '#263b31'
-const CLUSTER_RADIUS_SMALL = 18
-const CLUSTER_RADIUS_MEDIUM = 23
-const CLUSTER_RADIUS_LARGE = 28
-const MEDIUM_CLUSTER_SIZE = 100
-const LARGE_CLUSTER_SIZE = 1_000
-const POINT_RADIUS = 8
-const SELECTED_POINT_RADIUS = 12
-const POINT_INTERACTION_LAYER_IDS = [MAP_POINT_LAYER_ID, MAP_SELECTED_POINT_LAYER_ID, MAP_POINT_LABEL_LAYER_ID]
-const CLUSTER_INTERACTION_LAYER_IDS = [MAP_CLUSTER_LAYER_ID, MAP_CLUSTER_COUNT_LAYER_ID]
+const REGION_FIT_MAX_ZOOM_LEVEL: number = 12
+const CLUSTER_COLOR: string = '#1c6d4e'
+const SELECTED_POINT_COLOR: string = '#a2362c'
+const POINT_STROKE_COLOR: string = '#ffffff'
+const SELECTION_STROKE_COLOR: string = '#4f8069'
+const POINT_LABEL_COLOR: string = '#263b31'
+const CLUSTER_RADIUS_SMALL: number = 18
+const CLUSTER_RADIUS_MEDIUM: number = 23
+const CLUSTER_RADIUS_LARGE: number = 28
+const MEDIUM_CLUSTER_SIZE: number = 100
+const LARGE_CLUSTER_SIZE: number = 1_000
+const POINT_RADIUS: number = 8
+const SELECTED_POINT_RADIUS: number = 12
+const POINT_INTERACTION_LAYER_IDS: string[] = [MAP_POINT_LAYER_ID, MAP_SELECTED_POINT_LAYER_ID, MAP_POINT_LABEL_LAYER_ID]
+const CLUSTER_INTERACTION_LAYER_IDS: string[] = [MAP_CLUSTER_LAYER_ID, MAP_CLUSTER_COUNT_LAYER_ID]
 maplibregl.setWorkerUrl(versionMapLibreWorkerUrl(maplibreWorkerUrl))
-const EMPTY_STYLE = { version: 8 as const, sources: {}, layers: [{ id: 'unavailable', type: 'background' as const, paint: { 'background-color': '#e5e9e4' } }] }
+const EMPTY_STYLE: maplibregl.StyleSpecification = { version: 8, sources: {}, layers: [{ id: 'unavailable', type: 'background', paint: { 'background-color': '#e5e9e4' } }] }
 
 type MapLibreMap = Map
 type TMapProps = ConstructorParameters<typeof Map>[0]
 
-interface Props {
+export interface MapViewProps {
   requestedMode: MapSourceMode
   mapRevision: string
   activeRegion: OfflineRegion | null
@@ -196,7 +196,7 @@ function isValidClusterSelection(selection: ClusterSelection): selection is Vali
   )
 }
 
-export function MapView({ requestedMode, mapRevision, activeRegion, points, activeListId, focusedPoint, onMapClick, onPointOpen, onRequestOnline, onSourceStateChange, onViewportChange }: Props) {
+export function MapView({ requestedMode, mapRevision, activeRegion, points, activeListId, focusedPoint, onMapClick, onPointOpen, onRequestOnline, onSourceStateChange, onViewportChange }: MapViewProps) {
   const containerRef = useRef<HTMLDivElement>(null)
   const mapRef = useRef<MapLibreMap | null>(null)
   const onMapClickRef = useRef(onMapClick)

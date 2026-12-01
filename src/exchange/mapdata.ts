@@ -3,16 +3,20 @@ import { GEOGRAPHIC_COORDINATE_LIMITS } from '../config/appConfig'
 import { validateListName, validatePointFields, ValidationError } from '../storage/validation'
 import { isNull, isUndefined } from '../utils/nullish'
 
-export const MAPDATA_FORMAT = 'geolists.mapdata'
-export const MAPDATA_VERSION = 1
-export const MAPDATA_COLLECTION_VERSION: 2 = 2
-export const MAX_MAPDATA_BYTES = 10 * 1024 * 1024
-export const MAX_MAPDATA_POINTS = 10_000
+export type MapDataFormat = 'geolists.mapdata'
+export type SingleListMapDataVersion = 1
+export type CollectionMapDataVersion = 2
+
+export const MAPDATA_FORMAT: MapDataFormat = 'geolists.mapdata'
+export const MAPDATA_VERSION: SingleListMapDataVersion = 1
+export const MAPDATA_COLLECTION_VERSION: CollectionMapDataVersion = 2
+export const MAX_MAPDATA_BYTES: number = 10 * 1024 * 1024
+export const MAX_MAPDATA_POINTS: number = 10_000
 export const MAX_MAPDATA_LISTS: number = 10_000
-const ISO_DATE_PREFIX_PATTERN = /^\d{4}-\d{2}-\d{2}T/
-const SHA256_PATTERN = /^[a-f0-9]{64}$/
-const UNSAFE_FILENAME_CHARACTER_PATTERN = /[\\/:*?"<>|\u0000-\u001f\u007f-\u009f]/g
-const SAFE_FILENAME_MAX_LENGTH = 180
+const ISO_DATE_PREFIX_PATTERN: RegExp = /^\d{4}-\d{2}-\d{2}T/
+const SHA256_PATTERN: RegExp = /^[a-f0-9]{64}$/
+const UNSAFE_FILENAME_CHARACTER_PATTERN: RegExp = /[\\/:*?"<>|\u0000-\u001f\u007f-\u009f]/g
+const SAFE_FILENAME_MAX_LENGTH: number = 180
 
 export type MapDataPoint = Omit<MapPoint, 'listId'>
 

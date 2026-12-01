@@ -1,6 +1,6 @@
 import { useEffect, useRef, type RefObject } from 'react'
 
-const FOCUSABLE_SELECTOR = [
+const FOCUSABLE_SELECTOR: string = [
   'button:not([disabled])',
   'a[href]',
   'input:not([disabled])',
