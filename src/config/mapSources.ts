@@ -3,8 +3,8 @@ import type { MapSource, MapSourceMode } from '../types/map'
 import { APP_CONFIG, HttpStatus } from './appConfig'
 import { createLocalStyle } from './localStyle'
 
-export const LOCAL_ARCHIVE_URL = APP_CONFIG.map.localArchiveUrl
-export const ONLINE_STYLE_URL = APP_CONFIG.map.onlineStyleUrl
+export const LOCAL_ARCHIVE_URL: string = APP_CONFIG.map.localArchiveUrl
+export const ONLINE_STYLE_URL: string = APP_CONFIG.map.onlineStyleUrl
 const availableArchiveVersions = new Set<string>()
 
 export type LocalArchiveStatus =

@@ -1,15 +1,31 @@
 import { useCallback, useEffect, useState } from 'react'
-import { MapView } from './components/MapView'
+import { MapView, type MapViewProps } from './components/MapView'
 import { PointPanel } from './components/PointPanel'
-import { Sidebar } from './components/Sidebar'
+import { Sidebar, type SidebarProps } from './components/Sidebar'
 import { ImportPreviewDialog } from './components/ImportPreviewDialog'
 import { repository } from './storage/database'
 import { ValidationError } from './storage/validation'
 import type { MapList, MapPoint, PointFields } from './types/data'
 import type { Coordinates, MapSourceMode, MapViewport, OfflineRegion } from './types/map'
 import { initialMapSourceState, type MapSourceState } from './config/mapSourceSwitch'
-import { createMapData, MAX_MAPDATA_BYTES, parseMapData, safeMapDataFilename, type MapDataContent } from './exchange/mapdata'
+import { createMapData, createMapDataCollection, MAPDATA_COLLECTION_VERSION, MAX_MAPDATA_BYTES, parseMapData, safeMapDataFilename, type MapDataImport } from './exchange/mapdata'
 import { isNull } from './utils/nullish'
+
+const MAPDATA_MIME_TYPE: string = 'application/json;charset=utf-8'
+
+function downloadMapData(contents: string, requestedName: string): void {
+  const url: string = URL.createObjectURL(new Blob([contents], { type: MAPDATA_MIME_TYPE }))
+
+  try {
+    const anchor: HTMLAnchorElement = document.createElement('a')
+
+    anchor.href = url
+    anchor.download = safeMapDataFilename(requestedName)
+    anchor.click()
+  } finally {
+    URL.revokeObjectURL(url)
+  }
+}
 
 function messageFrom(error: unknown): string {
   if (error instanceof ValidationError || error instanceof Error) {
@@ -50,7 +66,7 @@ export default function App() {
   const [loading, setLoading] = useState(true)
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState<string | null>(null)
-  const [importPreview, setImportPreview] = useState<MapDataContent | null>(null)
+  const [importPreview, setImportPreview] = useState<MapDataImport | null>(null)
 
   const refreshLists = useCallback(async (): Promise<void> => {
     const result: { lists: MapList[]; pointCounts: Record<string, number> } = await repository.getListsWithPointCounts()
@@ -179,12 +195,27 @@ export default function App() {
     try {
       setError(null)
       const contents: string = await createMapData(list, await repository.getPoints(list.id))
-      const url: string = URL.createObjectURL(new Blob([contents], { type: 'application/json;charset=utf-8' }))
-      const anchor: HTMLAnchorElement = document.createElement('a')
-      anchor.href = url
-      anchor.download = safeMapDataFilename(requestedName)
-      anchor.click()
-      URL.revokeObjectURL(url)
+
+      downloadMapData(contents, requestedName)
+    } catch (reason) {
+      setError(messageFrom(reason))
+    }
+  }
+
+  const exportAllLists = async (): Promise<void> => {
+    if (lists.length === 0) {
+      return
+    }
+    const requestedName: string | null = window.prompt('Export file name', 'geolists-all-lists')
+    if (isNull(requestedName)) {
+      return
+    }
+    try {
+      setError(null)
+      const entries: Array<{ list: MapList, points: MapPoint[] }> = await repository.getAllListsWithPoints()
+      const contents: string = await createMapDataCollection(entries)
+
+      downloadMapData(contents, requestedName)
     } catch (reason) {
       setError(messageFrom(reason))
     }
@@ -210,10 +241,12 @@ export default function App() {
     setSaving(true)
     try {
       setError(null)
-      const imported: MapList = await repository.importMapData(importPreview)
+      const imported: MapList[] = importPreview.version === MAPDATA_COLLECTION_VERSION
+        ? await repository.importMapDataCollection(importPreview)
+        : [await repository.importMapData(importPreview)]
       setImportPreview(null)
       await refreshLists()
-      setActiveListId(imported.id)
+      setActiveListId(imported[0]?.id ?? null)
     } catch (reason) {
       setError(messageFrom(reason))
     } finally {
@@ -222,9 +255,45 @@ export default function App() {
   }
 
   const panelCoordinates: Coordinates | null = editingPoint ?? draftCoordinates
+  const sidebarProps: SidebarProps = {
+    requestedMode,
+    mapSourceState,
+    lists,
+    pointCounts,
+    activeListId,
+    points,
+    selectedPointId: focusedPoint?.id ?? null,
+    loading,
+    onModeChange: requestMapMode,
+    onCreateList: (): void => void createList(),
+    onSelectList: setActiveListId,
+    onRenameList: (list: MapList): void => void renameList(list),
+    onDeleteList: (list: MapList): void => void deleteList(list),
+    onOpenPoint: openPoint,
+    onExport: (): void => void exportList(),
+    onExportAll: (): void => void exportAllLists(),
+    onImport: (file: File): void => void prepareImport(file),
+    onMapInstalled: (version: string): void => { setActiveRegion(null); setMapRevision(version); requestMapMode('local') },
+    viewport: mapViewport,
+    onActiveRegion: handleActiveRegion,
+    onRegionActivated: handleRegionActivated,
+  }
+  const mapViewProps: MapViewProps = {
+    requestedMode,
+    mapRevision,
+    activeRegion,
+    points,
+    activeListId,
+    focusedPoint,
+    onMapClick: (coordinates: Coordinates): void => { setError(null); setEditingPoint(null); setFocusedPoint(null); setDraftCoordinates(coordinates) },
+    onPointOpen: openPoint,
+    onRequestOnline: (): void => requestMapMode('online'),
+    onSourceStateChange: handleMapSourceState,
+    onViewportChange: setMapViewport,
+  }
   return <div className="app-shell">
-    <Sidebar requestedMode={requestedMode} mapSourceState={mapSourceState} lists={lists} pointCounts={pointCounts} activeListId={activeListId} points={points} selectedPointId={focusedPoint?.id ?? null} loading={loading} viewport={mapViewport} onModeChange={requestMapMode} onCreateList={() => void createList()} onSelectList={setActiveListId} onRenameList={(list) => void renameList(list)} onDeleteList={(list) => void deleteList(list)} onOpenPoint={openPoint} onExport={() => void exportList()} onImport={(file) => void prepareImport(file)} onMapInstalled={(version) => { setActiveRegion(null); setMapRevision(version); requestMapMode('local') }} onActiveRegion={handleActiveRegion} onRegionActivated={handleRegionActivated} />
-    <MapView requestedMode={requestedMode} mapRevision={mapRevision} activeRegion={activeRegion} points={points} activeListId={activeListId} focusedPoint={focusedPoint} onMapClick={(coordinates) => { setError(null); setEditingPoint(null); setFocusedPoint(null); setDraftCoordinates(coordinates) }} onPointOpen={openPoint} onRequestOnline={() => requestMapMode('online')} onSourceStateChange={handleMapSourceState} onViewportChange={setMapViewport} />
+    <Sidebar {...sidebarProps} />
+    <MapView {...mapViewProps} />
     {error && !panelCoordinates && <div className="app-error" role="alert">{error}<button type="button" aria-label="Dismiss error" onClick={() => setError(null)}>×</button></div>}
     {panelCoordinates && <PointPanel point={editingPoint} coordinates={panelCoordinates} error={error} saving={saving} onClose={() => { setDraftCoordinates(null); setEditingPoint(null); setFocusedPoint(null); setError(null) }} onSave={(fields) => void savePoint(fields)} onDelete={editingPoint ? () => void deletePoint() : null} />}
     {importPreview && <ImportPreviewDialog preview={importPreview} error={error} saving={saving} onCancel={() => setImportPreview(null)} onConfirm={() => void confirmImport()} />}

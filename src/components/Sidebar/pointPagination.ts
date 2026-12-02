@@ -1,6 +1,6 @@
 import type { MapPoint } from '../../types/data'
 
-export const POINTS_PER_PAGE = 100
+export const POINTS_PER_PAGE: number = 100
 
 export interface PointPage {
   items: MapPoint[]

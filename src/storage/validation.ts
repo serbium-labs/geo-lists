@@ -1,7 +1,7 @@
 import type { PointFields } from '../types/data'
 import { GEOGRAPHIC_COORDINATE_LIMITS } from '../config/appConfig'
 
-export const TEXT_FIELD_RULES = {
+export const TEXT_FIELD_RULES: Readonly<Record<string, { label: string; maxLength: number; required: boolean; multiline: boolean }>> = {
   listName: { label: 'List name', maxLength: 100, required: true, multiline: false },
   name: { label: 'Point name', maxLength: 150, required: true, multiline: false },
   organization: { label: 'Business / organization', maxLength: 200, required: false, multiline: false },
@@ -9,18 +9,18 @@ export const TEXT_FIELD_RULES = {
   workingHours: { label: 'Business hours', maxLength: 300, required: false, multiline: false },
   website: { label: 'Website', maxLength: 2_048, required: false, multiline: false },
   comment: { label: 'Comment', maxLength: 3_000, required: false, multiline: true },
-} as const
+}
 
-export const COORDINATE_RULES = {
+export const COORDINATE_RULES: Readonly<Record<string, { label: string; minimum: number; maximum: number; unit: string }>> = {
   latitude: { label: 'Latitude', ...GEOGRAPHIC_COORDINATE_LIMITS.latitude },
   longitude: { label: 'Longitude', ...GEOGRAPHIC_COORDINATE_LIMITS.longitude },
-} as const
+}
 
 type TextFieldRule = (typeof TEXT_FIELD_RULES)[keyof typeof TEXT_FIELD_RULES]
-const INVALID_UNICODE_PATTERN = /[\uD800-\uDFFF]/u
-const SINGLE_LINE_CONTROL_PATTERN = /[\u0000-\u001F\u007F-\u009F]/u
-const MULTILINE_CONTROL_PATTERN = /[\u0000-\u0009\u000B-\u001F\u007F-\u009F]/u
-const WINDOWS_LINE_ENDING_PATTERN = /\r\n?/g
+const INVALID_UNICODE_PATTERN: RegExp = /[\uD800-\uDFFF]/u
+const SINGLE_LINE_CONTROL_PATTERN: RegExp = /[\u0000-\u001F\u007F-\u009F]/u
+const MULTILINE_CONTROL_PATTERN: RegExp = /[\u0000-\u0009\u000B-\u001F\u007F-\u009F]/u
+const WINDOWS_LINE_ENDING_PATTERN: RegExp = /\r\n?/g
 
 export class ValidationError extends Error {
   constructor(message: string) {

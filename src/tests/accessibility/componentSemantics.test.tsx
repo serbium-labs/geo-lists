@@ -3,7 +3,7 @@ import { describe, expect, it, vi } from 'vitest'
 import { ImportPreviewDialog } from '../../components/ImportPreviewDialog'
 import { PointPanel } from '../../components/PointPanel'
 import { Sidebar } from '../../components/Sidebar'
-import type { MapDataContent } from '../../exchange/mapdata'
+import { MAPDATA_COLLECTION_VERSION, type MapDataCollectionContent, type MapDataContent } from '../../exchange/mapdata'
 import type { MapPoint } from '../../types/data'
 
 const PREVIEW: MapDataContent = {
@@ -11,6 +11,15 @@ const PREVIEW: MapDataContent = {
   version: 1,
   list: { id: 'list', name: 'Places', createdAt: '2026-01-01T00:00:00.000Z', updatedAt: '2026-01-01T00:00:00.000Z' },
   points: [],
+}
+
+const COLLECTION_PREVIEW: MapDataCollectionContent = {
+  format: 'geolists.mapdata',
+  version: MAPDATA_COLLECTION_VERSION,
+  lists: [
+    { list: PREVIEW.list, points: [] },
+    { list: { ...PREVIEW.list, id: 'list-2', name: 'Work' }, points: [] },
+  ],
 }
 
 const POINT: MapPoint = {
@@ -46,6 +55,13 @@ describe('component accessibility semantics', () => {
     expect(markup).toContain('data-dialog-initial-focus=""')
   })
 
+  it('summarizes a multi-list import', () => {
+    const markup: string = renderToStaticMarkup(<ImportPreviewDialog preview={COLLECTION_PREVIEW} error={null} saving={false} onCancel={vi.fn()} onConfirm={vi.fn()} />)
+
+    expect(markup).toContain('<dt>Number of lists</dt><dd>2</dd>')
+    expect(markup).toContain('The lists and their points')
+  })
+
   it('announces list loading and exposes a roving map-source radio group', () => {
     const mapSourceState = {
       requestId: 1,
@@ -56,7 +72,7 @@ describe('component accessibility semantics', () => {
       phase: 'active' as const,
       error: null,
     }
-    const markup = renderToStaticMarkup(<Sidebar requestedMode="online" mapSourceState={mapSourceState} lists={[]} pointCounts={{}} activeListId={null} points={[]} selectedPointId={null} loading viewport={null} onModeChange={vi.fn()} onCreateList={vi.fn()} onSelectList={vi.fn()} onRenameList={vi.fn()} onDeleteList={vi.fn()} onOpenPoint={vi.fn()} onExport={vi.fn()} onImport={vi.fn()} onMapInstalled={vi.fn()} onActiveRegion={vi.fn()} onRegionActivated={vi.fn()} />)
+    const markup = renderToStaticMarkup(<Sidebar requestedMode="online" mapSourceState={mapSourceState} lists={[]} pointCounts={{}} activeListId={null} points={[]} selectedPointId={null} loading viewport={null} onModeChange={vi.fn()} onCreateList={vi.fn()} onSelectList={vi.fn()} onRenameList={vi.fn()} onDeleteList={vi.fn()} onOpenPoint={vi.fn()} onExport={vi.fn()} onExportAll={vi.fn()} onImport={vi.fn()} onMapInstalled={vi.fn()} onActiveRegion={vi.fn()} onRegionActivated={vi.fn()} />)
 
     expect(markup).toContain('aria-label="Loading lists"')
     expect(markup).toContain('role="radiogroup"')
@@ -78,10 +94,27 @@ describe('component accessibility semantics', () => {
       phase: 'active' as const,
       error: null,
     }
-    const markup = renderToStaticMarkup(<Sidebar requestedMode="online" mapSourceState={mapSourceState} lists={[]} pointCounts={{}} activeListId="list" points={[POINT]} selectedPointId={POINT.id} loading={false} viewport={null} onModeChange={vi.fn()} onCreateList={vi.fn()} onSelectList={vi.fn()} onRenameList={vi.fn()} onDeleteList={vi.fn()} onOpenPoint={vi.fn()} onExport={vi.fn()} onImport={vi.fn()} onMapInstalled={vi.fn()} onActiveRegion={vi.fn()} onRegionActivated={vi.fn()} />)
+    const markup = renderToStaticMarkup(<Sidebar requestedMode="online" mapSourceState={mapSourceState} lists={[]} pointCounts={{}} activeListId="list" points={[POINT]} selectedPointId={POINT.id} loading={false} viewport={null} onModeChange={vi.fn()} onCreateList={vi.fn()} onSelectList={vi.fn()} onRenameList={vi.fn()} onDeleteList={vi.fn()} onOpenPoint={vi.fn()} onExport={vi.fn()} onExportAll={vi.fn()} onImport={vi.fn()} onMapInstalled={vi.fn()} onActiveRegion={vi.fn()} onRegionActivated={vi.fn()} />)
 
     expect(markup).toContain('id="point-entry-point-1"')
     expect(markup).toContain('class="selected"')
     expect(markup).toContain('aria-current="true"')
+  })
+
+  it('offers bulk export when lists are available', () => {
+    const mapSourceState: Parameters<typeof Sidebar>[0]['mapSourceState'] = {
+      requestId: 1,
+      requestedMode: 'online' as const,
+      requestedRevision: '',
+      activeMode: 'online' as const,
+      activeRevision: '',
+      phase: 'active' as const,
+      error: null,
+    }
+    const list: MapDataContent['list'] = PREVIEW.list
+    const markup: string = renderToStaticMarkup(<Sidebar requestedMode="online" mapSourceState={mapSourceState} lists={[list]} pointCounts={{ [list.id]: 0 }} activeListId={list.id} points={[]} selectedPointId={null} loading={false} viewport={null} onModeChange={vi.fn()} onCreateList={vi.fn()} onSelectList={vi.fn()} onRenameList={vi.fn()} onDeleteList={vi.fn()} onOpenPoint={vi.fn()} onExport={vi.fn()} onExportAll={vi.fn()} onImport={vi.fn()} onMapInstalled={vi.fn()} onActiveRegion={vi.fn()} onRegionActivated={vi.fn()} />)
+
+    expect(markup).toContain('>Export all lists</button>')
+    expect(markup).not.toContain('disabled="">Export all lists</button>')
   })
 })

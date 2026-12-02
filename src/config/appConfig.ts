@@ -15,7 +15,10 @@ export enum HttpStatus {
   NotFound = 404,
 }
 
-export const GEOGRAPHIC_COORDINATE_LIMITS = Object.freeze({
+export const GEOGRAPHIC_COORDINATE_LIMITS: Readonly<{
+  latitude: Readonly<{ minimum: number; maximum: number; unit: MeasurementUnit.DecimalDegrees }>
+  longitude: Readonly<{ minimum: number; maximum: number; unit: MeasurementUnit.DecimalDegrees }>
+}> = Object.freeze({
   latitude: Object.freeze({ minimum: -90, maximum: 90, unit: MeasurementUnit.DecimalDegrees }),
   longitude: Object.freeze({ minimum: -180, maximum: 180, unit: MeasurementUnit.DecimalDegrees }),
 })

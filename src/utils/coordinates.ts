@@ -1,6 +1,6 @@
 import type { Coordinates } from '../types/map'
 
-const DISPLAY_PRECISION = 6
+const DISPLAY_PRECISION: number = 6
 
 export function formatCoordinate(value: number): string {
   return value.toFixed(DISPLAY_PRECISION)

@@ -3,14 +3,20 @@ import { GEOGRAPHIC_COORDINATE_LIMITS } from '../config/appConfig'
 import { validateListName, validatePointFields, ValidationError } from '../storage/validation'
 import { isNull, isUndefined } from '../utils/nullish'
 
-export const MAPDATA_FORMAT = 'geolists.mapdata'
-export const MAPDATA_VERSION = 1
-export const MAX_MAPDATA_BYTES = 10 * 1024 * 1024
-export const MAX_MAPDATA_POINTS = 10_000
-const ISO_DATE_PREFIX_PATTERN = /^\d{4}-\d{2}-\d{2}T/
-const SHA256_PATTERN = /^[a-f0-9]{64}$/
-const UNSAFE_FILENAME_CHARACTER_PATTERN = /[\\/:*?"<>|\u0000-\u001f\u007f-\u009f]/g
-const SAFE_FILENAME_MAX_LENGTH = 180
+export type MapDataFormat = 'geolists.mapdata'
+export type SingleListMapDataVersion = 1
+export type CollectionMapDataVersion = 2
+
+export const MAPDATA_FORMAT: MapDataFormat = 'geolists.mapdata'
+export const MAPDATA_VERSION: SingleListMapDataVersion = 1
+export const MAPDATA_COLLECTION_VERSION: CollectionMapDataVersion = 2
+export const MAX_MAPDATA_BYTES: number = 10 * 1024 * 1024
+export const MAX_MAPDATA_POINTS: number = 10_000
+export const MAX_MAPDATA_LISTS: number = 10_000
+const ISO_DATE_PREFIX_PATTERN: RegExp = /^\d{4}-\d{2}-\d{2}T/
+const SHA256_PATTERN: RegExp = /^[a-f0-9]{64}$/
+const UNSAFE_FILENAME_CHARACTER_PATTERN: RegExp = /[\\/:*?"<>|\u0000-\u001f\u007f-\u009f]/g
+const SAFE_FILENAME_MAX_LENGTH: number = 180
 
 export type MapDataPoint = Omit<MapPoint, 'listId'>
 
@@ -24,6 +30,19 @@ export interface MapDataContent {
 export interface MapDataDocument extends MapDataContent {
   checksum: string
 }
+
+export interface MapDataListContent {
+  list: Omit<MapList, 'id'> & { id: string }
+  points: MapDataPoint[]
+}
+
+export interface MapDataCollectionContent {
+  format: typeof MAPDATA_FORMAT
+  version: typeof MAPDATA_COLLECTION_VERSION
+  lists: MapDataListContent[]
+}
+
+export type MapDataImport = MapDataContent | MapDataCollectionContent
 
 export class MapDataError extends Error {
   constructor(message: string) {
@@ -62,12 +81,47 @@ export async function createMapData(list: MapList, points: MapPoint[]): Promise<
   const content: MapDataContent = {
     format: MAPDATA_FORMAT,
     version: MAPDATA_VERSION,
-    list: { id: list.id, name: list.name, createdAt: list.createdAt, updatedAt: list.updatedAt },
-    points: points.map((point) => ({ id: point.id, name: point.name, organization: point.organization, address: point.address, latitude: point.latitude, longitude: point.longitude, workingHours: point.workingHours, website: point.website, comment: point.comment, createdAt: point.createdAt, updatedAt: point.updatedAt })),
+    ...mapDataListContent(list, points),
   }
   const checksum: string = await sha256(stableStringify(content))
 
   return JSON.stringify({ ...content, checksum }, null, 2)
+}
+
+function mapDataListContent(list: MapList, points: MapPoint[]): MapDataListContent {
+  return {
+    list: { id: list.id, name: list.name, createdAt: list.createdAt, updatedAt: list.updatedAt },
+    points: points.map((point) => ({ id: point.id, name: point.name, organization: point.organization, address: point.address, latitude: point.latitude, longitude: point.longitude, workingHours: point.workingHours, website: point.website, comment: point.comment, createdAt: point.createdAt, updatedAt: point.updatedAt })),
+  }
+}
+
+export async function createMapDataCollection(entries: Array<{ list: MapList, points: MapPoint[] }>): Promise<string> {
+  if (entries.length === 0) {
+    throw new MapDataError('There are no lists to export.')
+  }
+
+  if (entries.length > MAX_MAPDATA_LISTS) {
+    throw new MapDataError(`The export contains more than ${MAX_MAPDATA_LISTS} lists.`)
+  }
+
+  const pointCount: number = entries.reduce((total: number, entry: { list: MapList, points: MapPoint[] }): number => total + entry.points.length, 0)
+  if (pointCount > MAX_MAPDATA_POINTS) {
+    throw new MapDataError(`The export contains more than ${MAX_MAPDATA_POINTS} points.`)
+  }
+
+  const content: MapDataCollectionContent = {
+    format: MAPDATA_FORMAT,
+    version: MAPDATA_COLLECTION_VERSION,
+    lists: entries.map(({ list, points }: { list: MapList, points: MapPoint[] }): MapDataListContent => mapDataListContent(list, points)),
+  }
+  const checksum: string = await sha256(stableStringify(content))
+  const document: string = JSON.stringify({ ...content, checksum }, null, 2)
+
+  if (new TextEncoder().encode(document).byteLength > MAX_MAPDATA_BYTES) {
+    throw new MapDataError('The export file size exceeds 10 MB.')
+  }
+
+  return document
 }
 
 function readString(record: Record<string, unknown>, key: string): string {
@@ -121,7 +175,95 @@ function validatePoint(value: unknown): MapDataPoint {
   }
 }
 
-export async function parseMapData(text: string): Promise<MapDataContent> {
+function validateList(value: unknown): MapDataListContent['list'] {
+  if (!isRecord(value)) {
+    throw new MapDataError('Invalid list structure.')
+  }
+  const id: string = readString(value, 'id')
+
+  if (!id || id.length > 100) {
+    throw new MapDataError('Invalid list ID.')
+  }
+  let name: string
+
+  try {
+    name = validateListName(readString(value, 'name'))
+  } catch (error: unknown) {
+    if (error instanceof ValidationError) {
+      throw new MapDataError(error.message)
+    }
+    throw error
+  }
+
+  return {
+    id,
+    name,
+    createdAt: readIsoDate(value, 'createdAt'),
+    updatedAt: readIsoDate(value, 'updatedAt'),
+  }
+}
+
+function validateMapDataList(value: unknown, ids: Set<string>): MapDataListContent {
+  if (!isRecord(value) || !Array.isArray(value.points)) {
+    throw new MapDataError('Invalid list entry structure.')
+  }
+  const list: MapDataListContent['list'] = validateList(value.list)
+
+  if (ids.has(list.id)) {
+    throw new MapDataError('The file contains duplicate IDs.')
+  }
+  ids.add(list.id)
+
+  const points: MapDataPoint[] = value.points.map((point: unknown): MapDataPoint => validatePoint(point))
+  for (const point of points) {
+    if (ids.has(point.id)) {
+      throw new MapDataError('The file contains duplicate IDs.')
+    }
+    ids.add(point.id)
+  }
+
+  return { list, points }
+}
+
+async function validateChecksum(raw: Record<string, unknown>, contentForHash: Record<string, unknown>): Promise<void> {
+  const checksum: unknown = raw.checksum
+
+  if (typeof checksum !== 'string' || !SHA256_PATTERN.test(checksum)) {
+    throw new MapDataError('Invalid checksum.')
+  }
+
+  if ((await sha256(stableStringify(contentForHash))) !== checksum) {
+    throw new MapDataError('Checksum mismatch: the file is corrupted or has been modified.')
+  }
+}
+
+async function parseMapDataCollection(raw: Record<string, unknown>): Promise<MapDataCollectionContent> {
+  if (!Array.isArray(raw.lists)) {
+    throw new MapDataError('The file does not contain a lists array.')
+  }
+
+  if (raw.lists.length === 0) {
+    throw new MapDataError('The file does not contain any lists.')
+  }
+
+  if (raw.lists.length > MAX_MAPDATA_LISTS) {
+    throw new MapDataError(`The file contains more than ${MAX_MAPDATA_LISTS} lists.`)
+  }
+
+  await validateChecksum(raw, { format: raw.format, version: raw.version, lists: raw.lists })
+
+  const ids: Set<string> = new Set<string>()
+  const lists: MapDataListContent[] = raw.lists.map((entry: unknown): MapDataListContent => validateMapDataList(entry, ids))
+  const pointCount: number = lists.reduce((total: number, entry: MapDataListContent): number => total + entry.points.length, 0)
+
+  if (pointCount > MAX_MAPDATA_POINTS) {
+    throw new MapDataError(`The file contains more than ${MAX_MAPDATA_POINTS} points.`)
+  }
+
+  return { format: MAPDATA_FORMAT, version: MAPDATA_COLLECTION_VERSION, lists }
+}
+
+export async function parseMapData(text: string): Promise<MapDataImport> {
   if (new TextEncoder().encode(text).byteLength > MAX_MAPDATA_BYTES) {
     throw new MapDataError('File size exceeds 10 MB.')
   }
@@ -137,6 +279,9 @@ export async function parseMapData(text: string): Promise<MapDataContent> {
   if (raw.format !== MAPDATA_FORMAT) {
     throw new MapDataError('This is not a GeoLists .mapdata file.')
   }
+  if (raw.version === MAPDATA_COLLECTION_VERSION) {
+    return parseMapDataCollection(raw)
+  }
   if (raw.version !== MAPDATA_VERSION) {
     throw new MapDataError('The file version is not supported.')
   }
@@ -146,40 +291,16 @@ export async function parseMapData(text: string): Promise<MapDataContent> {
   if (raw.points.length > MAX_MAPDATA_POINTS) {
     throw new MapDataError(`The file contains more than ${MAX_MAPDATA_POINTS} points.`)
   }
-  const checksum: unknown = raw.checksum
-
-  if (typeof checksum !== 'string' || !SHA256_PATTERN.test(checksum)) {
-    throw new MapDataError('Invalid checksum.')
-  }
-
-  const contentForHash: Record<string, unknown> = {
+  await validateChecksum(raw, {
     format: raw.format,
     version: raw.version,
     list: raw.list,
     points: raw.points,
-  }
+  })
 
-  if ((await sha256(stableStringify(contentForHash))) !== checksum) {
-    throw new MapDataError('Checksum mismatch: the file is corrupted or has been modified.')
-  }
-
-  const listId: string = readString(raw.list, 'id')
-
-  if (!listId || listId.length > 100) {
-    throw new MapDataError('Invalid list ID.')
-  }
-  let name: string
-
-  try {
-    name = validateListName(readString(raw.list, 'name'))
-  } catch (error: unknown) {
-    if (error instanceof ValidationError) {
-      throw new MapDataError(error.message)
-    }
-    throw error
-  }
-  const points: MapDataPoint[] = raw.points.map(validatePoint)
-  const ids: Set<string> = new Set<string>([listId])
+  const list: MapDataListContent['list'] = validateList(raw.list)
+  const points: MapDataPoint[] = raw.points.map((point: unknown): MapDataPoint => validatePoint(point))
+  const ids: Set<string> = new Set<string>([list.id])
 
   for (const point of points) {
     if (ids.has(point.id)) {
@@ -190,12 +311,7 @@ export async function parseMapData(text: string): Promise<MapDataContent> {
   return {
     format: MAPDATA_FORMAT,
     version: MAPDATA_VERSION,
-    list: {
-      id: listId,
-      name,
-      createdAt: readIsoDate(raw.list, 'createdAt'),
-      updatedAt: readIsoDate(raw.list, 'updatedAt'),
-    },
+    list,
     points,
   }
 }
